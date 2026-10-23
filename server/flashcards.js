@@ -171,6 +171,20 @@
     }
   }
 
+  // Keep the text on ONE line: shrink one px at a time until it fits with a little room. A Range measures the text's real width
+  // (scrollWidth under-reports overflow on a centred flex box). Returns false if it still does not fit at `small`.
+  function fitOneLine(node, big, small) {
+    var size = big, rg = document.createRange();
+    node.style.whiteSpace = "nowrap";
+    node.style.fontSize = size + "px";
+    rg.selectNodeContents(node);
+    while (size > small && rg.getBoundingClientRect().width > node.clientWidth * 0.94) {
+      size -= 1;
+      node.style.fontSize = size + "px";
+    }
+    return rg.getBoundingClientRect().width <= node.clientWidth;
+  }
+
   function paint(root) {
     var f = root._fc;
     if (!f) return;
@@ -190,8 +204,17 @@
     f.lw.className = f.st.defFirst ? "" : "on";
     f.ld.className = f.st.defFirst ? "on" : "";
     var L = t.length;
+    f.text.style.whiteSpace = "";
     if (back) fit(f.text, L <= 60 ? 30 : L <= 110 ? 26 : L <= 170 ? 22 : 19, 13);
-    else fit(f.text, L <= 12 ? 58 : L <= 24 ? 46 : L <= 40 ? 36 : 28, 14);
+    else {
+      // A word or short phrase shrinks to one line: a single token (existingSecretName) down to 12px, a phrase down to 24px;
+      // a phrase too long for that falls back to wrapping at its spaces.
+      var big = L <= 12 ? 58 : L <= 24 ? 46 : L <= 40 ? 36 : 28;
+      if (!fitOneLine(f.text, big, /\s/.test(t) ? 24 : 12)) {
+        f.text.style.whiteSpace = "";
+        fit(f.text, big, 14);
+      }
+    }
   }
 
   // Run a state change, animating the text out and back in around the repaint.
