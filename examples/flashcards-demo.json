@@ -1,0 +1,15 @@
+{
+  "id": "flashcards-demo",
+  "name": "How these cards work",
+  "description": "Starter set that explains the Flashcards tile; delete it with: flashcards.ps1 remove -Id flashcards-demo",
+  "source": "flashcards-skill README",
+  "cards": [
+    { "front": "Flip", "back": "Click the middle 50% of the card to show its other side." },
+    { "front": "Next card", "back": "Click the right 25% of the card. After the last card it wraps around to the first." },
+    { "front": "Previous card", "back": "Click the left 25% of the card. From the first card it wraps around to the last." },
+    { "front": "WORD / DEF switch", "back": "The slider in the title bar: sets which side every card starts on. Word first by default." },
+    { "front": "Card set", "back": "A named group of cards. Pick one in the dropdown and its first card appears at once." },
+    { "front": "/flashcards", "back": "The Claude Code skill that learns what you want, writes a set and adds it to this tile's dropdown." },
+    { "front": "Slot 06", "back": "The bottom-right square of the top monitor, where this tile lives on the Grafana wall." }
+  ]
+}

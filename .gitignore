@@ -1,2 +1,5 @@
 .claude/worktrees/
 *.bak*
+.scratch/
+__pycache__/
+*.pyc
