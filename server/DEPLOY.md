@@ -5,7 +5,7 @@ The tile is drawn by the wall's **slot-writer** (the small Python service on min
 | File | What it does |
 |---|---|
 | `slot-writer.patch` | Adds a `flashcards` tile kind to `app.py` (validation, the tile HTML, a `/wall/flashcards.js` route) and copies the script into the image (`Dockerfile`). |
-| `flashcards.js` | The in-page script: dropdown, Word/Def switch, click zones, flip animation. Served by the slot-writer, loaded once per Grafana page. |
+| `flashcards.js` | The in-page script: dropdown, shuffle button, Word/Def switch, click zones, flip animation. Served by the slot-writer, loaded once per Grafana page. |
 
 The patch is against the slot-writer **as deployed on 2026-10-23** (md5 of that `app.py`: `c18e18ae50f82439f62bffb0f32d05d6`, Dockerfile `66042f631c3a09390858238794b6f52c`). It is additive: nothing else in `app.py` changes, and the other tiles are unaffected.
 
@@ -40,7 +40,7 @@ Limits: 1-30 sets, 1-300 cards per set, whole tile under 120 KB of JSON. Over-lo
 ## How the tile behaves
 
 - The tile HTML is one `div.wl-fc` carrying the sets as JSON; `flashcards.js` builds the UI from it. A changed set list takes the normal frame-reload path (no live-morph markers), so the page reloads and picks it up.
-- State (current card, flipped) lives in the page; the selected set and Word/Def switch are remembered in the browser's `localStorage` (key `wlfc:flashcards`); the card position is never persisted.
+- State (current card, flipped, shuffled order) lives in the page (a reload restores the original order); the selected set and Word/Def switch are remembered in the browser's `localStorage` (key `wlfc:flashcards`); the card position is never persisted.
 - The wall's auto-refresh (`wall-refresh.ps1`) only touches registered projects; `flashcards` is not registered, so nothing overwrites it. Do not register it.
 
 ## Tests
@@ -48,7 +48,7 @@ Limits: 1-30 sets, 1-300 cards per set, whole tile under 120 KB of JSON. Over-lo
 ```bash
 export SLOT_WRITER_DIR=<dir holding the patched app.py and flashcards.js>
 python tests/test_server.py            # validation + rendering (14)
-python tests/run_browser_tests.py      # headless Chrome/Edge: click zones, wrap-around, toggle, sets, layout at 3 panel sizes (79)
+python tests/run_browser_tests.py      # headless Chrome/Edge: click zones, wrap-around, toggle, sets, layout at 3 panel sizes (106)
 python tests/screenshot.py             # PNGs of the tile for a visual check
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-flashcards-ps1.ps1   # the CLI script (15)
 ```

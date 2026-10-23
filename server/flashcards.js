@@ -12,7 +12,7 @@
  */
 (function () {
   if (window.wallFlashcards) return;
-  window.wallFlashcards = true;
+  window.wallFlashcards = { reset: function () { S = {}; } };   // reset: forget in-memory card state (used by the tests)
 
   var S = {};            // key -> {set: id, i: index, flipped: bool, defFirst: bool}
   var STORE = "wlfc:";
@@ -33,6 +33,10 @@
     ".wl-fc .fc-title{font-size:22px;font-weight:700;letter-spacing:.02em;white-space:nowrap}",
     ".wl-fc .fc-sel{flex:1 1 auto;min-width:0;height:34px;border:1px solid #1f5fae;border-radius:8px;background:#0c1a2e;color:#e8eefc;font:600 15px Inter,sans-serif;padding:0 8px;color-scheme:dark;cursor:pointer}",
     ".wl-fc .fc-sel:hover{border-color:#4da3ff}",
+    ".wl-fc .fc-sh{flex:0 0 auto;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid #1f5fae;border-radius:8px;background:#0c1a2e;color:#8fa6c8;cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}",
+    ".wl-fc .fc-sh:hover{border-color:#4da3ff;color:#e8eefc}",
+    ".wl-fc .fc-sh.on{border-color:#4da3ff;color:#4da3ff;background:rgba(77,163,255,.16)}",
+    ".wl-fc .fc-sh svg{width:20px;height:20px;pointer-events:none}",
     ".wl-fc .fc-tg{flex:0 0 auto;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.08em;color:#8fa6c8}",
     ".wl-fc .fc-tg .on{color:#e8eefc}",
     ".wl-fc .fc-track{position:relative;width:34px;height:18px;border-radius:9px;border:1px solid #1f5fae;background:#0c1a2e;transition:border-color .15s}",
@@ -89,7 +93,7 @@
     var key = cfg.key || "flashcards";
     if (!S[key]) {
       var p = load(key);
-      S[key] = { set: p.set, i: 0, flipped: false, defFirst: p.defFirst === true };
+      S[key] = { set: p.set, i: 0, flipped: false, defFirst: p.defFirst === true, order: {} };   // order: set id -> shuffled card indices (in memory only)
     }
     var st = S[key];
     st.set = curSet(cfg, st).id;
@@ -106,6 +110,10 @@
       sel.appendChild(o);
     });
     bar.appendChild(sel);
+    var sh = el("div", "fc-sh");
+    sh.setAttribute("role", "button");
+    sh.appendChild(shuffleIcon());
+    bar.appendChild(sh);
     var tg = el("div", "fc-tg");
     tg.setAttribute("role", "switch");
     tg.title = "Which side each card starts on";
@@ -122,8 +130,34 @@
     inner.appendChild(bar); inner.appendChild(card);
     root.appendChild(inner);
 
-    root._fc = { cfg: cfg, st: st, key: key, sel: sel, tg: tg, lw: lw, ld: ld, card: card, side: side, text: text, pos: pos };
+    root._fc = { cfg: cfg, st: st, key: key, sel: sel, sh: sh, tg: tg, lw: lw, ld: ld, card: card, side: side, text: text, pos: pos };
     paint(root);
+  }
+
+  function shuffleIcon() {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    ["M16 3h5v5", "M4 20 21 3", "M21 16v5h-5", "M15 15l6 6", "M4 4l5 5"].forEach(function (d) {
+      var p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    });
+    return svg;
+  }
+
+  // Fisher-Yates over card indices. Never returns the original order for 2+ cards (that would look like the button did nothing).
+  function shuffled(n) {
+    var a = [], k, j, t, same = true;
+    for (k = 0; k < n; k++) a.push(k);
+    for (k = n - 1; k > 0; k--) { j = Math.floor(Math.random() * (k + 1)); t = a[k]; a[k] = a[j]; a[j] = t; }
+    for (k = 0; k < n; k++) if (a[k] !== k) same = false;
+    if (same && n > 1) a.push(a.shift());
+    return a;
   }
 
   function showingBack(st) { return st.defFirst !== st.flipped; }   // XOR: switch says def-first, a flip inverts it
@@ -142,7 +176,10 @@
     if (!f) return;
     var set = curSet(f.cfg, f.st), n = set.cards.length;
     f.st.i = ((f.st.i % n) + n) % n;
-    var c = set.cards[f.st.i], back = showingBack(f.st);
+    var ord = f.st.order[set.id];
+    var c = set.cards[ord ? ord[f.st.i] : f.st.i], back = showingBack(f.st);
+    f.sh.className = ord ? "fc-sh on" : "fc-sh";
+    f.sh.title = ord ? "Shuffled. Click to shuffle again (reload restores the original order)" : "Shuffle the order of this set";
     var t = back ? c.back : c.front;
     f.side.textContent = back ? "DEFINITION" : "WORD";
     f.text.textContent = t;
@@ -183,6 +220,13 @@
       f.st.flipped = false;
       save(f.key);
       swap(root, function () {});
+      return;
+    }
+    if (e.target.closest(".fc-sh")) {
+      swap(root, function (st) {
+        st.order[curSet(f.cfg, st).id] = shuffled(curSet(f.cfg, st).cards.length);
+        st.i = 0; st.flipped = false;
+      });
       return;
     }
     var card = e.target.closest(".fc-card");

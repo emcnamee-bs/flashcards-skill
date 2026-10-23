@@ -146,6 +146,22 @@ def main():
         geo = json.loads(ev("(function(){var r=document.querySelector('.wl-fc'),b=r.querySelector('.fc-bar'),c=r.querySelector('.fc-card'),i=r.querySelector('.fc-in').getBoundingClientRect();"
                             "return JSON.stringify({bar:b.getBoundingClientRect().height/i.height,card:c.getBoundingClientRect().height/i.height})})()"))
         check("on the real wall the bar is ~20% and the card ~80%", abs(geo["bar"] - 0.2) < 0.03 and abs(geo["card"] - 0.8) < 0.03, geo)
+        box = json.loads(ev("(function(){var r=document.querySelector('.fc-sh').getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2})})()"))
+        before = []
+        for _ in range(total):
+            before.append(json.loads(shown())["text"])
+            click(0.9)
+        for typ in ("mouseMoved", "mousePressed", "mouseReleased"):
+            ws.call("Input.dispatchMouseEvent", type=typ, x=box["x"], y=box["y"], button="left", clickCount=1)
+        time.sleep(0.5)
+        s = json.loads(shown())
+        after = []
+        for _ in range(total):
+            after.append(json.loads(shown())["text"])
+            click(0.9)
+        check("a real click on the shuffle button lights it and restarts at card 1", ev("document.querySelector('.fc-sh').classList.contains('on')") and s["pos"].startswith("1 /"), s)
+        check("shuffling keeps every card exactly once", sorted(after) == sorted(before), (before, after))
+        check("shuffling changes the order", after != before or total < 2, (before, after))
         ev("var s=document.querySelector('.fc-sel');s.selectedIndex=0;s.dispatchEvent(new Event('change',{bubbles:true}))")
         time.sleep(0.5)
         check("choosing a set shows its first card", json.loads(shown())["pos"].startswith("1 /"), shown())

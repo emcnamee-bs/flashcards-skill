@@ -38,7 +38,7 @@ HARNESS = r"""<!doctype html><meta charset="utf-8"><title>fc</title>
 <style>body{margin:0;background:#000;font-family:Inter,sans-serif}.panel{overflow:hidden;margin:10px}</style>
 <div id="panels"></div><pre id="res"></pre>
 <script>
-var TILE = __TILE__;
+var TILE = __TILE__, LONG_FRONT_JS = "__LF__";
 var SIZES = [[540, 469], [640, 540], [460, 400]];
 var out = [], sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 function ok(name, cond, extra) { out.push({ name: name, pass: !!cond, extra: extra === undefined ? "" : String(extra) }); }
@@ -46,6 +46,8 @@ function click(el, frac) { var r = el.getBoundingClientRect(); el.dispatchEvent(
 function q(root, s) { return root.querySelector(s); }
 function shown(root) { return { side: q(root, ".fc-side").textContent, text: q(root, ".fc-text").textContent, pos: q(root, ".fc-pos").textContent }; }
 async function run(w, h, idx) {
+  if (window.wallFlashcards && window.wallFlashcards.reset) window.wallFlashcards.reset();   // each size starts from a clean in-memory state
+  document.getElementById("panels").textContent = "";
   var panel = document.createElement("div"); panel.className = "panel"; panel.style.width = w + "px"; panel.style.height = h + "px";
   panel.innerHTML = TILE; document.getElementById("panels").appendChild(panel);
   var root = panel.querySelector(".wl-fc"), tag = "[" + w + "x" + h + "] ";
@@ -109,6 +111,35 @@ async function run(w, h, idx) {
   ok(tag + "two-card set wraps correctly going back twice", st.pos === "1 / 2", JSON.stringify(st));
   sel.value = "canaries"; sel.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300); st = shown(root);
   ok(tag + "choosing the first set again restarts at card 1", st.pos === "1 / 4" && st.text === "Canary" && st.side === "WORD", JSON.stringify(st));
+  // shuffle (Math.random forced to 0 gives the fixed Fisher-Yates order [1,2,3,0])
+  var sh = q(root, ".fc-sh"), real = Math.random;
+  ok(tag + "shuffle button is in the bar and starts unlit", !!sh && !sh.classList.contains("on"));
+  Math.random = function () { return 0; };
+  click(sh, 0.5); await sleep(300); st = shown(root);
+  Math.random = real;
+  ok(tag + "shuffle jumps to card 1 of the new order, on the word side", st.pos === "1 / 4" && st.side === "WORD" && st.text === "Streak", JSON.stringify(st));
+  ok(tag + "shuffle button lights up once shuffled", q(root, ".fc-sh").classList.contains("on"));
+  var seen = [st.text];
+  for (var w = 0; w < 4; w++) { click(card, 0.9); await sleep(300); seen.push(shown(root).text); }
+  ok(tag + "the shuffled order is followed card by card and wraps", seen.join("|") === ["Streak", LONG_FRONT_JS, "Update", "Canary", "Streak"].join("|"), seen.join("|"));
+  click(card, 0.1); await sleep(300); st = shown(root);
+  ok(tag + "back from the first shuffled card wraps to the last shuffled card", st.pos === "4 / 4" && st.text === "Canary", JSON.stringify(st));
+  var perms = 0, identity = 0;
+  for (var t2 = 0; t2 < 6; t2++) {
+    click(sh, 0.5); await sleep(300);
+    var o = [shown(root).text];
+    for (var w2 = 0; w2 < 3; w2++) { click(card, 0.9); await sleep(300); o.push(shown(root).text); }
+    if (o.slice().sort().join("|") === ["Canary", "Streak", LONG_FRONT_JS, "Update"].sort().join("|")) perms++;
+    if (o.join("|") === ["Canary", "Streak", LONG_FRONT_JS, "Update"].join("|")) identity++;
+  }
+  ok(tag + "random shuffles keep every card exactly once", perms === 6, perms + "/6");
+  ok(tag + "a shuffle never leaves the original order", identity === 0, identity);
+  Math.random = function () { return 0; }; click(sh, 0.5); await sleep(300); Math.random = real;
+  var sel0 = q(root, ".fc-sel");
+  sel0.value = "wall"; sel0.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300);
+  ok(tag + "another set is not shuffled by default", !q(root, ".fc-sh").classList.contains("on") && shown(root).text === "Slot", JSON.stringify(shown(root)));
+  sel0.value = "canaries"; sel0.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300); st = shown(root);
+  ok(tag + "a set keeps its shuffled order when you come back to it", q(root, ".fc-sh").classList.contains("on") && st.pos === "1 / 4" && st.text === "Streak", JSON.stringify(st));
   // persistence of set + toggle only
   var saved = JSON.parse(localStorage.getItem("wlfc:flashcards") || "{}");
   ok(tag + "set and toggle are remembered, card position is not", saved.set === "canaries" && saved.defFirst === false && saved.i === undefined, JSON.stringify(saved));
@@ -136,8 +167,8 @@ def main():
     tile = panels[0]["options"]["content"]
     # the boot image's onload loads the script from the slot-writer port; the harness loads the file directly instead
     tmp = tempfile.mkdtemp(prefix="fc-harness-")
-    js = os.path.join(SRC, "flashcards.js") if os.path.exists(os.path.join(SRC, "flashcards.js")) else os.path.join(ROOT, "server", "flashcards.js")
-    page = HARNESS.replace("__TILE__", json.dumps(tile)).replace("__JS__", "file:///" + js.replace("\\", "/").lstrip("/"))
+    js = os.path.join(ROOT, "server", "flashcards.js")   # always the repo's script, whatever copy the slot-writer dir holds
+    page = HARNESS.replace("__LF__", LONG_FRONT).replace("__TILE__", json.dumps(tile)).replace("__JS__", "file:///" + js.replace("\\", "/").lstrip("/"))
     path = os.path.join(tmp, "harness.html")
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)

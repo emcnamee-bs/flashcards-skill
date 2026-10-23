@@ -95,6 +95,7 @@ Look at it when you can: the wall page is `http://mini-mac:8088/wall/wall-top?w=
 Say: the set name and id, how many cards, what is in/out, any warnings you accepted, and where it is (wall slot 06, pick it in the dropdown). Remind them how the tile works if this is their first set:
 
 - **Click the left 25%** of the card = previous card, **right 25%** = next card (both wrap around forever), **middle 50%** = flip the card.
+- The **shuffle button** in the title bar reorders the set you are on at random (jumps to its first card; a page reload restores the original order).
 - The small **WORD / DEF switch** in the title bar sets which side every card starts on (word by default).
 - Choosing a set in the dropdown jumps to its first card.
 

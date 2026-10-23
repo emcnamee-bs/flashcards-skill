@@ -4,9 +4,10 @@
 
 - **A card**: one side is a single word or short phrase, the other is a concise definition *as it is used in this project*.
 - **The skill judges what it knows.** It reads the project or topic (with a scout agent for anything big) and rates five things: scope, audience/purpose, meaning (generic vs project-specific), size and shape, and whether it has a source for every definition. If any is unknown it **interviews you in rounds** until you and the agent are on the same page, then shows a plan with sample cards and waits for your yes before writing the set.
-- **The tile** (80% card, 20% title bar with the set dropdown and a Word/Def switch):
+- **The tile** (80% card, 20% title bar with the set dropdown, a shuffle button and a Word/Def switch):
   - click the **left 25%** of the card = previous, **right 25%** = next (both wrap around forever), **middle 50%** = flip;
   - the small **WORD / DEF** slider picks which side every card starts on (word by default, applied to each new card and when you switch sets);
+  - the **shuffle** button reorders the current set at random and jumps to its first card (lit while shuffled; click again to reshuffle; a page reload restores the original order);
   - choosing a set in the dropdown shows its first card immediately;
   - every set `/flashcards` creates is added to the dropdown automatically.
 
@@ -41,7 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%\.claude\skills
 | `skills/flashcards/scripts/flashcards.ps1` | validate / add / list / show / remove / publish / status |
 | `server/flashcards.js` | the tile's in-page script (dropdown, switch, click zones, animation) |
 | `server/slot-writer.patch`, `server/DEPLOY.md` | the additive change to the wall's slot-writer and how to deploy it |
-| `tests/` | server tests, headless-browser tests (79 checks at 3 panel sizes), a live click test against the real wall, CLI tests |
+| `tests/` | server tests, headless-browser tests (106 checks at 3 panel sizes), a live click test against the real wall, CLI tests |
 
 ## Design notes
 
