@@ -45,14 +45,19 @@
     ".wl-fc .fc-tg[aria-checked=true] .fc-knob{left:18px}",
     ".wl-fc .fc-card{position:relative;flex:1 1 auto;min-height:0;border:1px solid #1f5fae;border-radius:8px;background:rgba(31,95,174,.10);cursor:pointer;overflow:hidden}",
     ".wl-fc .fc-z{position:absolute;top:0;bottom:0;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:34px;color:#4da3ff;opacity:.22;transition:opacity .12s,background-color .12s}",
-    ".wl-fc .fc-z.l{left:0;width:25%}.wl-fc .fc-z.r{right:0;width:25%}.wl-fc .fc-z.m{left:25%;width:50%;font-size:0}",
+    // The arrow glyphs hug the card edges (the click zones stay 25% wide) so the text box below can sit clear of them.
+    ".wl-fc .fc-z.l{left:0;width:25%;justify-content:flex-start;padding-left:10px}.wl-fc .fc-z.r{right:0;width:25%;justify-content:flex-end;padding-right:10px}",
+    ".wl-fc .fc-z.m{left:25%;width:50%;font-size:0}",
     ".wl-fc .fc-card[data-zone=l] .fc-z.l,.wl-fc .fc-card[data-zone=r] .fc-z.r{opacity:.95;background:rgba(77,163,255,.14)}",
     ".wl-fc .fc-card[data-zone=m] .fc-z.m{background:rgba(77,163,255,.08)}",
     ".wl-fc .fc-side{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;letter-spacing:.18em;color:#8fa6c8;pointer-events:none}",
     ".wl-fc .fc-pos{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:13px;color:#8fa6c8;pointer-events:none}",
-    ".wl-fc .fc-text{position:absolute;left:12%;right:12%;top:28px;bottom:28px;display:flex;align-items:center;justify-content:center;text-align:center;",
-    "font-weight:700;line-height:1.2;overflow:hidden;overflow-wrap:anywhere;pointer-events:none;transition:transform .12s ease-in,opacity .12s ease-in}",
+    // The text box: between the arrows (left/right), below the WORD/DEFINITION label and above the "4 / 45" counter. Nothing may draw outside it.
+    ".wl-fc .fc-text{position:absolute;left:40px;right:40px;top:30px;bottom:30px;display:flex;align-items:center;justify-content:center;text-align:center;",
+    "font-weight:700;line-height:1.2;overflow:hidden;pointer-events:none;transition:transform .12s ease-in,opacity .12s ease-in}",
     ".wl-fc .fc-card.out .fc-text{transform:scaleX(.05);opacity:0}",
+    // Hidden twin of .fc-text, never animated: text is fitted here, then the result is copied to the visible box.
+    ".wl-fc .fc-card .fc-text.fc-meas{visibility:hidden;transform:none;opacity:0;transition:none}",
     ".wl-fc .fc-empty{margin:auto;color:#8fa6c8;font-size:16px;text-align:center;padding:0 24px}"
   ].join("");
 
@@ -125,12 +130,13 @@
 
     var card = el("div", "fc-card");
     var zl = el("div", "fc-z l", "‹"), zm = el("div", "fc-z m"), zr = el("div", "fc-z r", "›");
-    var side = el("div", "fc-side"), text = el("div", "fc-text"), pos = el("div", "fc-pos");
-    [zl, zm, zr, side, text, pos].forEach(function (n) { card.appendChild(n); });
+    var side = el("div", "fc-side"), text = el("div", "fc-text"), pos = el("div", "fc-pos"), meas = el("div", "fc-text fc-meas");
+    meas.setAttribute("aria-hidden", "true");
+    [zl, zm, zr, side, text, meas, pos].forEach(function (n) { card.appendChild(n); });
     inner.appendChild(bar); inner.appendChild(card);
     root.appendChild(inner);
 
-    root._fc = { cfg: cfg, st: st, key: key, sel: sel, sh: sh, tg: tg, lw: lw, ld: ld, card: card, side: side, text: text, pos: pos };
+    root._fc = { cfg: cfg, st: st, key: key, sel: sel, sh: sh, tg: tg, lw: lw, ld: ld, card: card, side: side, text: text, meas: meas, pos: pos };
     paint(root);
   }
 
@@ -162,27 +168,53 @@
 
   function showingBack(st) { return st.defFirst !== st.flipped; }   // XOR: switch says def-first, a flip inverts it
 
-  function fit(node, big, small) {
-    var size = big;
+  // Lay `node` out with these text styles and measure the real line boxes with a Range (scrollWidth under-reports overflow on a
+  // centred flex box, and misses a word that pokes out on both sides). Returns {fits, lines}: fits = every line box lies inside
+  // the node's box (with a 3px safety margin left and right), lines = how many lines the text took.
+  function measure(node, size, ws, wrap) {
     node.style.fontSize = size + "px";
-    while (size > small && (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1)) {
-      size -= 2;
-      node.style.fontSize = size + "px";
+    node.style.whiteSpace = ws;
+    node.style.overflowWrap = wrap;
+    var box = node.getBoundingClientRect(), rg = document.createRange();
+    rg.selectNodeContents(node);
+    var r = rg.getBoundingClientRect(), rects = rg.getClientRects(), tops = {}, lines = 0;
+    for (var k = 0; k < rects.length; k++) {
+      var tp = Math.round(rects[k].top);
+      if (rects[k].width > 0 && !tops[tp]) { tops[tp] = 1; lines++; }
     }
+    var fits = r.left >= box.left + 3 - 0.5 && r.right <= box.right - 3 + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+    return { fits: fits, lines: lines };
   }
 
-  // Keep the text on ONE line: shrink one px at a time until it fits with a little room. A Range measures the text's real width
-  // (scrollWidth under-reports overflow on a centred flex box). Returns false if it still does not fit at `small`.
-  function fitOneLine(node, big, small) {
-    var size = big, rg = document.createRange();
-    node.style.whiteSpace = "nowrap";
-    node.style.fontSize = size + "px";
-    rg.selectNodeContents(node);
-    while (size > small && rg.getBoundingClientRect().width > node.clientWidth * 0.94) {
-      size -= 1;
-      node.style.fontSize = size + "px";
+  // Find the biggest font (big -> small, 1px steps) at which the text fits its box, and return the styles that did it.
+  //   word side, several words: may wrap at spaces onto 2 lines (3+ lines only once the font is down to 22px); a word is never split.
+  //   word side, one token (existingSecretName, serviceAccount.annotations): never wraps, shrinks until it fits on its line.
+  //   definition side: wraps freely.
+  // Last resort for anything still too big at the smallest size: break anywhere at that size, so the text can never spill out.
+  function bestFit(node, t, back, big) {
+    var multi = /\s/.test(t), size, m;
+    var ws = back || multi ? "normal" : "nowrap", wrap = back ? "anywhere" : "normal", small = back ? 12 : 10;
+    for (size = big; size >= small; size--) {
+      m = measure(node, size, ws, wrap);
+      if (m.fits && (back || !multi || m.lines <= 2 || size <= 22)) return { size: size, ws: ws, wrap: wrap };
     }
-    return rg.getBoundingClientRect().width <= node.clientWidth;
+    for (size = small; size >= 8; size--) {
+      if (measure(node, size, "normal", "anywhere").fits) break;
+    }
+    return { size: Math.max(size, 8), ws: "normal", wrap: "anywhere" };
+  }
+
+  function fitText(f, t, back) {
+    var L = t.length;
+    var big = back ? (L <= 60 ? 30 : L <= 110 ? 26 : L <= 170 ? 22 : 19) : (L <= 12 ? 58 : L <= 24 ? 46 : L <= 40 ? 36 : 28);
+    f.meas.textContent = t;
+    f.meas.style.fontWeight = back ? "500" : "700";
+    if (!f.meas.clientWidth) return;   // not laid out (hidden): the resize check in scan() fits it once it shows
+    var b = bestFit(f.meas, t, back, big);
+    f.text.style.fontSize = b.size + "px";
+    f.text.style.whiteSpace = b.ws;
+    f.text.style.overflowWrap = b.wrap;
+    f.fitW = f.card.clientWidth; f.fitH = f.card.clientHeight;
   }
 
   function paint(root) {
@@ -203,18 +235,7 @@
     f.tg.setAttribute("aria-checked", f.st.defFirst ? "true" : "false");
     f.lw.className = f.st.defFirst ? "" : "on";
     f.ld.className = f.st.defFirst ? "on" : "";
-    var L = t.length;
-    f.text.style.whiteSpace = "";
-    if (back) fit(f.text, L <= 60 ? 30 : L <= 110 ? 26 : L <= 170 ? 22 : 19, 13);
-    else {
-      // A word or short phrase shrinks to one line: a single token (existingSecretName) down to 12px, a phrase down to 24px;
-      // a phrase too long for that falls back to wrapping at its spaces.
-      var big = L <= 12 ? 58 : L <= 24 ? 46 : L <= 40 ? 36 : 28;
-      if (!fitOneLine(f.text, big, /\s/.test(t) ? 24 : 12)) {
-        f.text.style.whiteSpace = "";
-        fit(f.text, big, 14);
-      }
-    }
+    fitText(f, t, back);
   }
 
   // Run a state change, animating the text out and back in around the repaint.
@@ -278,7 +299,19 @@
   function scan() {
     addCss();
     var roots = document.querySelectorAll(".wl-fc");
-    for (var k = 0; k < roots.length; k++) if (!roots[k]._fcDone) init(roots[k]);
+    for (var k = 0; k < roots.length; k++) {
+      if (!roots[k]._fcDone) init(roots[k]);
+      else refit(roots[k], false);
+    }
+  }
+  // Re-fit the shown text when the card changed size (Grafana resize, tile shown after being hidden) or `force` (web font loaded).
+  function refit(root, force) {
+    var f = root._fc;
+    if (!f || !f.card.clientWidth) return;
+    if (force || f.card.clientWidth !== f.fitW || f.card.clientHeight !== f.fitH) fitText(f, f.text.textContent, showingBack(f.st));
+  }
+  if (document.fonts && document.fonts.addEventListener) {
+    document.fonts.addEventListener("loadingdone", function () { document.querySelectorAll(".wl-fc").forEach(function (r) { refit(r, true); }); });
   }
   scan();
   setInterval(scan, 1000);   // Grafana may replace the element; a fresh one is rebuilt from the kept state

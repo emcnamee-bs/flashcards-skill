@@ -48,7 +48,8 @@ Limits: 1-30 sets, 1-300 cards per set, whole tile under 120 KB of JSON. Over-lo
 ```bash
 export SLOT_WRITER_DIR=<dir holding the patched app.py and flashcards.js>
 python tests/test_server.py            # validation + rendering (14)
-python tests/run_browser_tests.py      # headless Chrome/Edge: click zones, wrap-around, toggle, sets, layout at 3 panel sizes (106)
+python tests/run_browser_tests.py      # headless Chrome/Edge: click zones, wrap-around, toggle, sets, layout at 3 panel sizes (127)
+python tests/fit_check.py --sets ~/.flashcards/sets   # every card side of worst cases + every real set fits its box, clear of arrows/labels, at 3 sizes
 python tests/screenshot.py             # PNGs of the tile for a visual check
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-flashcards-ps1.ps1   # the CLI script (15)
 ```
