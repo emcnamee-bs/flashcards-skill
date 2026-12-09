@@ -32,7 +32,13 @@ SPEC = {"project": "flashcards", "name": "Flashcards", "slot": 6, "flashcards": 
         {"front": "Update", "back": "Probe that checks a player picks up a new firmware."}]},
     {"id": "wall", "name": "Grafana Wall, a set with a long name", "cards": [
         {"front": "Slot", "back": "One of 18 squares across the three monitors."},
-        {"front": "Tile", "back": "The card drawn in a slot."}]}]}}
+        {"front": "Tile", "back": "The card drawn in a slot."}]},
+    {"id": "ids", "name": "Identifiers", "cards": [
+        {"front": "Pool", "back": "A named group of players."},
+        {"front": "existingSecretName", "back": "The Kubernetes Secret whose keys become the pod's env vars."},
+        {"front": "runnerMetricsPorts", "back": "pool=port pairs naming the runner's metrics port."},
+        {"front": "image.repository", "back": "The one ECR repo holding every canary image."},
+        {"front": "serviceAccount.annotations", "back": "Extra metadata on the pod's identity."}]}]}}
 
 HARNESS = r"""<!doctype html><meta charset="utf-8"><title>fc</title>
 <style>body{margin:0;background:#000;font-family:Inter,sans-serif}.panel{overflow:hidden;margin:10px}</style>
@@ -102,7 +108,7 @@ async function run(w, h, idx) {
   ok(tag + "long word/phrase fits in the card", fits && shown(root).side === "WORD", t.scrollHeight + "/" + t.clientHeight + " font=" + t.style.fontSize);
   // set selection
   var sel = q(root, ".fc-sel");
-  ok(tag + "dropdown lists both sets with counts", sel.options.length === 2 && sel.options[0].textContent === "Canaries (4)" && sel.options[1].value === "wall", Array.prototype.map.call(sel.options, function (o) { return o.textContent; }).join("|"));
+  ok(tag + "dropdown lists all sets with counts", sel.options.length === 3 &&sel.options[0].textContent === "Canaries (4)" && sel.options[1].value === "wall", Array.prototype.map.call(sel.options, function (o) { return o.textContent; }).join("|"));
   sel.value = "wall"; sel.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300); st = shown(root);
   ok(tag + "choosing a set shows its first card per the toggle (DEF)", st.pos === "1 / 2" && st.side === "DEFINITION" && st.text.indexOf("One of 18") === 0, JSON.stringify(st));
   click(q(root, ".fc-tg"), 0.5); await sleep(300); st = shown(root);
@@ -111,6 +117,25 @@ async function run(w, h, idx) {
   ok(tag + "two-card set wraps correctly going back twice", st.pos === "1 / 2", JSON.stringify(st));
   sel.value = "canaries"; sel.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300); st = shown(root);
   ok(tag + "choosing the first set again restarts at card 1", st.pos === "1 / 4" && st.text === "Canary" && st.side === "WORD", JSON.stringify(st));
+  // a long single word shrinks to stay on ONE line (the definition side may still wrap)
+  sel.value = "ids"; sel.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300);
+  var fonts = {};
+  for (var k = 0; k < 5; k++) {
+    st = shown(root); t = q(root, ".fc-text");
+    var rg = document.createRange(); rg.selectNodeContents(t);
+    var rw = rg.getBoundingClientRect().width;
+    fonts[st.text] = parseInt(t.style.fontSize, 10);
+    ok(tag + "word '" + st.text + "' sits on one line inside the card", st.side === "WORD" && rg.getClientRects().length === 1 && rw <= t.clientWidth + 1,
+       rg.getClientRects().length + " line(s) " + Math.round(rw) + "/" + t.clientWidth + " font=" + t.style.fontSize);
+    if (k === 1) {
+      click(card, 0.5); await sleep(300);
+      ok(tag + "its definition is allowed to wrap normally", shown(root).side === "DEFINITION" && getComputedStyle(q(root, ".fc-text")).whiteSpace !== "nowrap", getComputedStyle(q(root, ".fc-text")).whiteSpace);
+      click(card, 0.5); await sleep(300);
+    }
+    click(card, 0.9); await sleep(300);
+  }
+  ok(tag + "longer words get a smaller font than a short word", fonts["existingSecretName"] < fonts["Pool"] && fonts["serviceAccount.annotations"] <= fonts["existingSecretName"], JSON.stringify(fonts));
+  sel.value = "canaries"; sel.dispatchEvent(new Event("change", { bubbles: true })); await sleep(300);
   // shuffle (Math.random forced to 0 gives the fixed Fisher-Yates order [1,2,3,0])
   var sh = q(root, ".fc-sh"), real = Math.random;
   ok(tag + "shuffle button is in the bar and starts unlit", !!sh && !sh.classList.contains("on"));

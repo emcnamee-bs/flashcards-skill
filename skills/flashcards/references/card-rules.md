@@ -8,6 +8,7 @@ A card has two sides, shown one at a time on a TV across a room.
 - The term as the project/topic actually spells it (`Streak`, `Update canary`, `slot-writer`). Do not decorate it (no numbering, no "What is ...?", no trailing punctuation).
 - One concept per card. If a term has two project meanings, make two cards with the disambiguation in the front (`Tile (wall)` and `Tile (map)`), or one card whose definition says both only if they are tightly related.
 - No duplicate fronts, even differing by case.
+- Layout is the tile's job, never yours: do not shorten, hyphenate or insert line breaks to make a front fit. The tile wraps a phrase onto a second line at its spaces and shrinks a single long token (`serviceAccount.annotations`) until it fits, always inside the card and clear of the arrows (`tests/fit_check.py` proves it for every set).
 
 ## Back: the definition
 
